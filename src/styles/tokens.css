@@ -1,0 +1,63 @@
+:root {
+  /* —— 麦秆色阶：从宣纸底到烫烙褐 —— */
+  --straw-50: #fdf9f0;
+  --straw-100: #f8f0de;
+  --straw-150: #f2e6cc;
+  --straw-200: #e9d7b3;
+  --straw-300: #dcc094;
+  --straw-400: #cba46a;
+  --straw-500: #b9873f;
+  --straw-600: #9c6c30;
+  --iron-700: #744f2a;
+  --iron-800: #513724;
+  --ink-900: #2e2018;
+  --ink-950: #1d140f;
+
+  /* —— 点缀：朱砂印泥 / 苔青 / 靛蓝 —— */
+  --cinnabar: #a63a2e;
+  --cinnabar-soft: #c8574a;
+  --moss: #5f7a52;
+  --indigo: #37506e;
+  --gold: #d4a24c;
+
+  --bg: var(--straw-50);
+  --surface: #fffdf8;
+  --surface-2: var(--straw-100);
+  --line: rgba(116, 79, 42, 0.16);
+  --line-strong: rgba(116, 79, 42, 0.32);
+  --text: var(--ink-900);
+  --text-soft: rgba(46, 32, 24, 0.68);
+  --text-faint: rgba(46, 32, 24, 0.46);
+
+  --shadow-sm: 0 1px 2px rgba(46, 32, 24, 0.06), 0 2px 8px rgba(46, 32, 24, 0.05);
+  --shadow-md: 0 4px 12px rgba(46, 32, 24, 0.08), 0 12px 32px rgba(46, 32, 24, 0.08);
+  --shadow-lg: 0 10px 24px rgba(46, 32, 24, 0.12), 0 32px 64px rgba(46, 32, 24, 0.14);
+
+  --radius-sm: 6px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
+
+  --serif-cn: 'Songti SC', 'STSong', 'Noto Serif SC', 'Source Han Serif SC',
+    'SimSun', 'PingFang SC', serif;
+  --serif-lat: 'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', Palatino, Georgia, serif;
+  --sans: 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Segoe UI', system-ui,
+    -apple-system, sans-serif;
+  --mono: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+
+  --maxw: 1240px;
+  --nav-h: 68px;
+}
+
+/* 深色面板（用于创新、物流等强调区块） */
+.panel-dark {
+  --bg: var(--ink-950);
+  --surface: rgba(253, 249, 240, 0.045);
+  --surface-2: rgba(253, 249, 240, 0.08);
+  --line: rgba(220, 192, 148, 0.2);
+  --line-strong: rgba(220, 192, 148, 0.38);
+  --text: var(--straw-100);
+  --text-soft: rgba(248, 240, 222, 0.7);
+  --text-faint: rgba(248, 240, 222, 0.45);
+  background: var(--bg);
+  color: var(--text);
+}
