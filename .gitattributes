@@ -1,0 +1,4 @@
+# Pin LF in the index *and* in checkouts. Without this the repo relies on each
+# clone's core.autocrlf, so a fresh checkout on this Windows host (autocrlf=true)
+# would rewrite every file to CRLF while Linux/CI clones would get LF.
+* text=auto eol=lf
