@@ -5,3 +5,8 @@ dist-ssr
 .DS_Store
 .vite
 *.tsbuildinfo
+
+# Credentials belong in the dev proxy, never in a VITE_ variable or in git.
+.env
+.env.*
+!.env.example
