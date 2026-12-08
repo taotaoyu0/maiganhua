@@ -50,6 +50,15 @@ export default function Nav({ view, go, onAsk }: { view: View; go: (t: string) =
           <button className={`nav-link ${view === 'track' ? 'on' : ''}`} onClick={() => go('track')}>
             {t(ui.nav.logistics)}
           </button>
+          <button className={`nav-link ${view === 'rfq' ? 'on' : ''}`} onClick={() => go('rfq')}>
+            {t(ui.nav.rfq)}
+          </button>
+          <button className={`nav-link ${view === 'landed' ? 'on' : ''}`} onClick={() => go('landed')}>
+            {t(ui.nav.landed)}
+          </button>
+          <button className={`nav-link ${view === 'order' ? 'on' : ''}`} onClick={() => go('order')}>
+            {t(ui.nav.order)}
+          </button>
         </nav>
 
         <div className="nav-actions">

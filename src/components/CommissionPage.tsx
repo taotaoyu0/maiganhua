@@ -1,13 +1,14 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { useLang } from '../i18n/lang'
 import { ui } from '../data/content'
 import { framingOptions, sizeOptions, subjectOptions, toneOptions } from '../data/artworks'
 import { countryList, lanes } from '../data/logistics'
 import type { LaneKey } from '../data/logistics'
-import { estimateSpec } from '../engine/pricing'
+import { originLabel, originTone } from '../services'
 import SectionHeading from './SectionHeading'
 import StrawArt from './StrawArt'
+import { useQuoteOrigin } from './useQuoteOrigin'
 
 const motifBySubject: Record<string, 'landscape' | 'peony' | 'portrait' | 'geometric' | 'architecture' | 'koi'> = {
   landscape: 'landscape',
@@ -26,7 +27,35 @@ const toneByTone: Record<string, [string, string, string]> = {
   mono: ['#b9b0a0', '#2e2018', '#f5f2ea'],
 }
 
-export default function CommissionPage({ onTrack }: { onTrack: () => void }) {
+export default function CommissionPage({
+  onTrack,
+  onRfq,
+  onLanded,
+}: {
+  onTrack: () => void
+  onRfq: (spec: {
+    subject: string
+    size: string
+    tone: string
+    framing: string
+    qty: number
+    dest: string
+    service: LaneKey
+    rush: boolean
+    insurance: boolean
+  }) => void
+  onLanded: (spec: {
+    subject: string
+    size: string
+    tone: string
+    framing: string
+    qty: number
+    dest: string
+    service: LaneKey
+    rush: boolean
+    insurance: boolean
+  }) => void
+}) {
   const { t, lang } = useLang()
   const [spec, setSpec] = useState({
     subject: 'flora',
@@ -41,7 +70,7 @@ export default function CommissionPage({ onTrack }: { onTrack: () => void }) {
   })
   const [sent, setSent] = useState(false)
 
-  const result = useMemo(() => estimateSpec(spec), [spec])
+  const { quote: result, origin, liveMode } = useQuoteOrigin(spec)
   const size = sizeOptions.find((s) => s.key === spec.size) ?? sizeOptions[1]
   const tone = toneOptions.find((x) => x.key === spec.tone) ?? toneOptions[0]
   const framing = framingOptions.find((x) => x.key === spec.framing) ?? framingOptions[1]
@@ -241,7 +270,13 @@ export default function CommissionPage({ onTrack }: { onTrack: () => void }) {
             </div>
 
             <div className="price">
-              <p className="price-label">{t(ui.custom.resultTotal)}</p>
+              <div className="panel-head">
+                <p className="price-label">{t(ui.custom.resultTotal)}</p>
+                <span className={`pill ${originTone[origin]}`}>{t(originLabel[origin])}</span>
+              </div>
+              <p className="note">
+                {t(origin === 'fallback' ? ui.services.degradedNote : liveMode ? ui.services.liveNote : ui.services.demoNote)}
+              </p>
               <p className="price-value">
                 ${result.total.toLocaleString()}
                 <span className="price-unit">
@@ -324,9 +359,18 @@ export default function CommissionPage({ onTrack }: { onTrack: () => void }) {
               </div>
 
               <p className="note mt-16">{t(ui.custom.disclaimer)}</p>
-              <button type="button" className="btn btn-ghost btn-sm mt-16" onClick={onTrack}>
-                {t(ui.nav.logistics)} <span aria-hidden>→</span>
-              </button>
+              <p className="note">{t(ui.custom.craftTie)}</p>
+              <div className="comm-cross">
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => onRfq(spec)}>
+                  {t(ui.custom.toRfq)} <span aria-hidden>→</span>
+                </button>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => onLanded(spec)}>
+                  {t(ui.custom.toLanded)} <span aria-hidden>→</span>
+                </button>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={onTrack}>
+                  {t(ui.nav.logistics)} <span aria-hidden>→</span>
+                </button>
+              </div>
             </div>
           </aside>
         </div>

@@ -1,8 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useLang } from '../i18n/lang'
 import { ui } from '../data/content'
-import { respond, starterChips, detectLang, extractTracking } from '../engine/assistant'
+import { starterChips, detectLang, extractTracking } from '../engine/assistant'
 import type { Reply, Turn } from '../engine/assistant'
+import { services, originLabel, originTone } from '../services'
+import type { DataOrigin, LlmMessage } from '../services'
 import ShipmentCard from './ShipmentCard'
 
 let seq = 0
@@ -21,6 +23,7 @@ export default function AiAssistant({
   const [turns, setTurns] = useState<Turn[]>([])
   const [draft, setDraft] = useState('')
   const [busy, setBusy] = useState(false)
+  const [origin, setOrigin] = useState<DataOrigin>('demo')
   const scrollRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const timer = useRef<number | undefined>(undefined)
@@ -48,18 +51,32 @@ export default function AiAssistant({
   const send = (raw: string) => {
     const text = raw.trim()
     if (!text || busy) return
-    setTurns((prev) => [...prev, { id: nextId(), role: 'user', text, at: Date.now() }])
+    const asked: Turn = { id: nextId(), role: 'user', text, at: Date.now() }
+    setTurns((prev) => [...prev, asked])
     setDraft('')
     setBusy(true)
 
-    const reply = respond(text, lang)
-    // Delay scales with answer length so a long answer reads as considered rather than instant.
-    const wait = 380 + Math.min(900, reply.paragraphs.join('').length * 2.2)
-    timer.current = window.setTimeout(() => {
-      setTurns((prev) => [...prev, { id: nextId(), role: 'assistant', reply, at: Date.now() }])
-      setBusy(false)
-      inputRef.current?.focus()
-    }, wait)
+    // Only the model path needs the transcript; the local engine answers per turn.
+    const history: LlmMessage[] = [...turns, asked]
+      .slice(-8)
+      .map((turn) =>
+        turn.role === 'user'
+          ? { role: 'user' as const, content: turn.text ?? '' }
+          : { role: 'assistant' as const, content: turn.reply?.paragraphs.join(' ') ?? '' },
+      )
+      .filter((m) => m.content)
+
+    void services.ask(text, services.config.assistant.enabled ? history : []).then((res) => {
+      if (res.origin === 'fallback') console.warn('[assistant] model unavailable, answered from the local rules:', res.error)
+      // Delay scales with answer length so a long answer reads as considered rather than instant.
+      const wait = services.config.assistant.enabled ? 0 : 380 + Math.min(900, res.paragraphs.join('').length * 2.2)
+      timer.current = window.setTimeout(() => {
+        setTurns((prev) => [...prev, { id: nextId(), role: 'assistant', reply: res, at: Date.now() }])
+        setOrigin(res.origin)
+        setBusy(false)
+        inputRef.current?.focus()
+      }, wait)
+    })
   }
 
   const confidenceLabel = (r: Reply) => {
@@ -94,7 +111,10 @@ export default function AiAssistant({
           </div>
           <button
             className="ask-icon-btn"
-            onClick={() => setTurns([])}
+            onClick={() => {
+              setTurns([])
+              setOrigin('demo')
+            }}
             title={t(ui.assistant.clear)}
             aria-label={t(ui.assistant.clear)}
             disabled={!turns.length}
@@ -189,7 +209,18 @@ export default function AiAssistant({
             </button>
           </form>
           <div className="ask-foot-meta">
-            <span className="note">{t(ui.assistant.demoNote)}</span>
+            <span className={`pill ${originTone[turns.length ? origin : 'demo']}`}>
+              {t(originLabel[turns.length ? origin : 'demo'])}
+            </span>
+            <span className="note">
+              {t(
+                !services.config.assistant.enabled
+                  ? ui.assistant.demoNote
+                  : origin === 'fallback'
+                    ? ui.services.degradedNote
+                    : ui.services.liveNote,
+              )}
+            </span>
             {liveNumber && <span className="tag tag-ok">{liveNumber}</span>}
             {!liveNumber && draft && detectLang(draft) !== lang && (
               <span className="tag">

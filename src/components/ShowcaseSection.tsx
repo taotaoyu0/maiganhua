@@ -6,7 +6,13 @@ import type { Category } from '../data/artworks'
 import SectionHeading from './SectionHeading'
 import StrawArt from './StrawArt'
 
-export default function ShowcaseSection({ onCommission }: { onCommission: () => void }) {
+export default function ShowcaseSection({
+  onCommission,
+  onOpenCase,
+}: {
+  onCommission: () => void
+  onOpenCase: (id: string) => void
+}) {
   const { t, lang } = useLang()
   const [filter, setFilter] = useState<Category | 'all'>('all')
   const [openId, setOpenId] = useState<string | null>(null)
@@ -97,6 +103,22 @@ export default function ShowcaseSection({ onCommission }: { onCommission: () => 
                   <div className="work-story">
                     <p className="work-story-label">{lang === 'zh' ? '交付要点' : 'Delivery note'}</p>
                     <p>{t(a.story)}</p>
+                  </div>
+
+                  <div className="work-foot">
+                    <span className="work-spec-count">
+                      {a.constraints.length + a.timeline.length + a.outcome.length} {t(ui.showcase.specLines)}
+                    </span>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        onOpenCase(a.id)
+                      }}
+                    >
+                      {t(ui.showcase.openCase)} <span aria-hidden>→</span>
+                    </button>
                   </div>
                 </div>
               </article>

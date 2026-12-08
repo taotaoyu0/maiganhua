@@ -20,6 +20,9 @@ export default function Footer({ go }: { go: (t: string) => void }) {
       head: ui.footer.col2,
       items: [
         { label: ui.nav.custom, target: 'commission' },
+        { label: ui.nav.rfq, target: 'rfq' },
+        { label: ui.nav.landed, target: 'landed' },
+        { label: ui.nav.order, target: 'order' },
         { label: ui.nav.logistics, target: 'track' },
         { label: bi('清关与单证', 'Customs & documents'), target: 'track' },
         { label: bi('保养与维护', 'Care & maintenance'), target: 'background' },

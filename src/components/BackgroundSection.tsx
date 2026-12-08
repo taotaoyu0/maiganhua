@@ -1,6 +1,13 @@
 import { useLang } from '../i18n/lang'
 import { ui, heritageTimeline, painPoints, backgroundStats } from '../data/content'
 import SectionHeading from './SectionHeading'
+import Bars from './Bars'
+
+const hintByKey: Record<string, typeof ui.background.splitHint> = {
+  split: ui.background.splitHint,
+  funnel: ui.background.funnelHint,
+  rate: ui.background.rateHint,
+}
 
 export default function BackgroundSection() {
   const { t, lang } = useLang()
@@ -49,12 +56,27 @@ export default function BackgroundSection() {
                 </span>
                 {t(p.answer)}
               </p>
+
+              <div className="pain-gap">
+                <p className="pain-gap-eyebrow">{t(ui.background.gapTitle)}</p>
+                <div className="pain-gap-head">
+                  <strong className="pain-headline">{t(p.breakdown.headline)}</strong>
+                  <span className="pain-headline-note">{t(p.breakdown.headlineNote)}</span>
+                </div>
+                <p className="pain-gap-title">{t(p.breakdown.title)}</p>
+                <Bars items={p.breakdown.lines} max={p.breakdown.kind === 'split' ? 1 : undefined} />
+                <p className="note">{t(hintByKey[p.breakdown.kind])}</p>
+                <p className="pain-take">
+                  <span className="pain-take-label">{t(ui.background.takeawayLabel)}</span>
+                  {t(p.breakdown.takeaway)}
+                </p>
+              </div>
             </article>
           ))}
         </div>
 
         <p className="note mt-24">{t(ui.background.statsNote)}</p>
-        <p className="note">{lang === 'zh' ? '英文界面下同一段落的原文见各卡片对照行。' : 'Chinese wording remains visible on cards as the source language of the craft.'}</p>
+        <p className="note">{t(ui.background.gapTitle)}：{lang === 'zh' ? '下面的每一段拆分都是示意口径。' : 'Every split below is an illustrative basis of calculation.'}</p>
       </div>
     </section>
   )

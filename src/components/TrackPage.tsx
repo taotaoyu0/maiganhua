@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useLang } from '../i18n/lang'
 import { ui } from '../data/content'
 import {
@@ -11,30 +11,70 @@ import {
   normalizeNo,
 } from '../data/logistics'
 import type { LaneKey, Shipment } from '../data/logistics'
+import { services } from '../services'
+import { originLabel, originTone } from '../services'
+import type { DataOrigin } from '../services'
 import SectionHeading from './SectionHeading'
 import ShipmentCard from './ShipmentCard'
+
+/** Splits whatever the buyer pasted into tracking-number shaped tokens. */
+function tokenize(raw: string): string[] {
+  return raw
+    .split(/[\s,;，、]+/)
+    .map((x) => x.trim())
+    .filter((x) => normalizeNo(x).length > 5)
+}
 
 export default function TrackPage({ initial, onAsk }: { initial: string; onAsk: () => void }) {
   const { t, lang } = useLang()
   const [query, setQuery] = useState(initial)
   const [submitted, setSubmitted] = useState(initial)
   const [calc, setCalc] = useState({ country: 'DE', weight: 12, lane: 'art_air' as LaneKey, artPack: true })
+  // Live results overlay the local table only when a backend is configured.
+  const [live, setLive] = useState<{ found: Shipment[]; missed: string[]; origin: DataOrigin } | null>(null)
+  const liveMode = services.config.tracking.enabled
 
   // Supports pasting a batch of numbers at once, which is the real workflow.
-  const results = useMemo(() => {
-    const tokens = submitted
-      .split(/[\s,;，、]+/)
-      .map((x) => x.trim())
-      .filter(Boolean)
+  const local = useMemo(() => {
     const found: Shipment[] = []
     const missed: string[] = []
-    for (const tk of tokens) {
+    for (const tk of tokenize(submitted)) {
       const s = findShipment(tk)
       if (s) found.push(s)
-      else if (normalizeNo(tk).length > 5) missed.push(tk)
+      else missed.push(tk)
     }
     return { found, missed }
   }, [submitted])
+
+  useEffect(() => {
+    if (!liveMode) return
+    const tokens = tokenize(submitted)
+    if (!tokens.length) {
+      setLive(null)
+      return
+    }
+    let cancelled = false
+    void services.trackMany(tokens).then((outcomes) => {
+      if (cancelled) return
+      outcomes.forEach((o, i) => {
+        if (o.origin === 'fallback') console.warn('[track] fell back to demo data for', tokens[i], '—', o.error)
+      })
+      const found = outcomes.map((o) => o.shipment).filter((s): s is Shipment => Boolean(s))
+      const missed = outcomes.filter((o) => !o.shipment).map((_, i) => tokens[i])
+      const origin: DataOrigin = outcomes.some((o) => o.origin === 'live')
+        ? 'live'
+        : outcomes.some((o) => o.origin === 'fallback')
+          ? 'fallback'
+          : 'demo'
+      setLive({ found, missed, origin })
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [submitted, liveMode])
+
+  const results = live ?? local
+  const origin: DataOrigin = live?.origin ?? 'demo'
 
   const quote = useMemo(
     () =>
@@ -57,7 +97,13 @@ export default function TrackPage({ initial, onAsk }: { initial: string; onAsk: 
         <div className="track-grid">
           <div className="track-main">
             <div className="panel">
-              <p className="sub-title">{t(ui.logistics.trackTitle)}</p>
+              <div className="panel-head">
+                <p className="sub-title">{t(ui.logistics.trackTitle)}</p>
+                <span className={`pill ${originTone[origin]}`}>{t(originLabel[origin])}</span>
+              </div>
+              <p className="note">
+                {t(origin === 'fallback' ? ui.services.degradedNote : liveMode ? ui.services.liveNote : ui.services.demoNote)}
+              </p>
               <form
                 className="track-form"
                 onSubmit={(e) => {
