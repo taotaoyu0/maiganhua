@@ -10,7 +10,10 @@ import {
 } from '../data/logistics'
 import type { Shipment } from '../data/logistics'
 import { craftSteps, heritageTimeline } from '../data/content'
+import { channels, tariffFor } from '../data/landed'
+import { requirements } from '../data/inquiry'
 import { estimateSpec } from './pricing'
+import { landedFromSpec, landedCost } from './landed'
 import type { LaneKey } from '../data/logistics'
 import { countryList } from '../data/logistics'
 
@@ -623,8 +626,8 @@ const aFallback = (ctx: Ctx): Reply => {
     confidence: 0.3,
     paragraphs: [
       zh
-        ? '这个问题我没有对应的资料，不敢乱答。我目前能比较有把握回答的是：价格与工期、题材可行性、物流线路与运单查询、清关文件、保养方法、非遗背景、批量采购。'
-        : 'I don\'t have reliable material on that, so I won\'t guess. What I can answer with some confidence: price and lead time, subject feasibility, lanes and tracking, customs paperwork, care, heritage background, and bulk sourcing.',
+        ? '这个问题我没有对应的资料，不敢乱答。我目前能比较有把握回答的是：价格与工期、题材可行性、物流线路与运单查询、到手成本与毛利、清关文件、保养方法、非遗背景、批量采购、怎么发询盘。'
+        : 'I don\'t have reliable material on that, so I won\'t guess. What I can answer with some confidence: price and lead time, subject feasibility, lanes and tracking, landed cost and margin, customs paperwork, care, heritage background, bulk sourcing, and how to file an enquiry.',
     ],
     chips: [
       bi('60×90cm 多少钱', 'Price a 60×90 cm panel'),
@@ -659,6 +662,85 @@ function stageZh(stage: string): string {
   return map[stage] ?? stage
 }
 
+const aLanded = (ctx: Ctx): Reply => {
+  const zh = ctx.lang === 'zh'
+  const spec = {
+    subject: ctx.subject ?? 'landscape',
+    size: ctx.sizeKey ?? 'm',
+    tone: 'natural',
+    framing: 'wood',
+    qty: 1,
+    dest: ctx.country ?? 'DE',
+    service: ctx.lane ?? ('art_air' as LaneKey),
+    rush: false,
+    insurance: false,
+  }
+  const r = landedCost(landedFromSpec(spec))
+  const tariff = tariffFor(spec.dest)
+  const sizeLabel = sizeOptions.find((s) => s.key === spec.size)?.label ?? spec.size
+  return {
+    intent: 'landed_cost',
+    confidence: 0.8,
+    paragraphs: [
+      zh
+        ? `按 ${sizeLabel} 寄到${countryName(spec.dest, true)}算，运费只是到手成本里的一格：单件到手约 ${Math.round(r.landedUnit).toLocaleString()} 美元。`
+        : `For ${sizeLabel} into ${countryName(spec.dest, false)}, freight is one line of many: roughly USD ${Math.round(r.landedUnit).toLocaleString()} landed per piece.`,
+      zh
+        ? `其中进口关税 ${Math.round(r.duty).toLocaleString()} 美元（${(tariff.duty * 100).toFixed(1)}%），进口环节税 ${Math.round(r.vat).toLocaleString()} 美元（${(tariff.vat * 100).toFixed(1)}%），另含末端安装、破损拨备与收款汇兑。`
+        : `That includes ${Math.round(r.duty).toLocaleString()} USD duty (${(tariff.duty * 100).toFixed(1)}%) and ${Math.round(r.vat).toLocaleString()} USD import tax (${(tariff.vat * 100).toFixed(1)}%), plus fitting, a breakage provision and payment/FX.`,
+      zh
+        ? `按${(channels.find((c) => c.key === r.channelKey)?.label.zh ?? '')}销售，建议零售约 ${Math.round(r.retail).toLocaleString()} 美元，毛利约 ${(r.margin * 100).toFixed(0)}%。同一件画从进口批发商拿货要 ${Math.round(r.oldUnit).toLocaleString()} 美元。`
+        : `Selling through ${(channels.find((c) => c.key === r.channelKey)?.label.en ?? 'your own storefront')} suggests about ${Math.round(r.retail).toLocaleString()} USD retail at roughly ${(r.margin * 100).toFixed(0)}% gross. The same panel through an import wholesaler costs ${Math.round(r.oldUnit).toLocaleString()} USD.`,
+    ],
+    table: [
+      { label: zh ? '出厂价' : 'Workshop price', value: `$${Math.round(estimateSpec(spec).unitArtwork).toLocaleString()}` },
+      { label: zh ? '头程运费' : 'Line haul', value: `$${Math.round(landedFromSpec(spec).freightUnit ?? 0).toLocaleString()}` },
+      { label: zh ? '关税 + 进口税' : 'Duty + import tax', value: `$${Math.round(r.duty + r.vat).toLocaleString()}` },
+      { label: zh ? '单件到手' : 'Landed per piece', value: `$${Math.round(r.landedUnit).toLocaleString()}` },
+      { label: zh ? '建议零售' : 'Suggested retail', value: `$${Math.round(r.retail).toLocaleString()}` },
+      { label: zh ? '毛利率' : 'Gross margin', value: `${(r.margin * 100).toFixed(0)}%` },
+    ],
+    lines: [
+      bi(
+        '税率为示意口径，实际归类以目的国海关为准。',
+        'Rates are illustrative; the binding classification is the destination customs office\'s call.',
+      ),
+      ...(tariff.plantDocs
+        ? [bi('该市场通常要求熏蒸与植物检疫证明。', 'This market usually expects fumigation and phytosanitary papers.')]
+        : []),
+    ],
+    chips: [
+      bi('换成海运算一下', 'Recount it by sea'),
+      bi('走画廊渠道呢', 'What if a gallery sells it'),
+      bi('寄到美国多少钱', 'What lands in the United States'),
+    ],
+  }
+}
+
+const aEnquiry = (ctx: Ctx): Reply => {
+  const zh = ctx.lang === 'zh'
+  return {
+    intent: 'enquiry',
+    confidence: 0.84,
+    paragraphs: [
+      zh
+        ? '要一份正式报价，走「询价」页：填完会生成一份带编号的询盘单与参考报价，并按工序包派给匹配的工坊。它只保存在你自己的浏览器里，不会发往任何服务器。'
+        : 'For a formal quote use the Request-a-quote page: it builds a numbered enquiry sheet with a reference price and routes process packages to matching studios. It is stored only in your own browser and sent nowhere.',
+      zh
+        ? '一份能快速出价的询盘通常包含：参考素材与色彩限制、必须避开的工艺、安装与验收方式、可接受的分批方案。'
+        : 'A brief that prices quickly states: references and colour limits, techniques to avoid, how it mounts and is accepted, and whether split deliveries are fine.',
+    ],
+    lines: requirements.slice(0, 4).map((r) =>
+      bi(`${r.label.zh}：${r.note.zh}${r.addUsd ? `（约 +${r.addUsd} 美元）` : ''}`, `${r.label.en}: ${r.note.en}${r.addUsd ? ` (about +${r.addUsd} USD)` : ''}`),
+    ),
+    chips: [
+      bi('60×90 报价多少', 'Price a 60×90 panel'),
+      bi('批量代工怎么谈', 'How bulk production works'),
+      bi('算一下到手价', 'Work out the landed cost'),
+    ],
+  }
+}
+
 /* ───────────────────────── registry ───────────────────────── */
 
 /**
@@ -667,6 +749,24 @@ function stageZh(stage: string): string {
  * "碎了一角，怎么理赔" and let a bare word like "包裹" outrank it.
  */
 const intents: Intent[] = [
+  {
+    key: 'landed_cost',
+    weight: 6,
+    patterns: [
+      /到手/, /落地价/, /落地成本/, /完税/, /进口成本/, /毛利/, /利润率/, /加价/, /建议零售/, /渠道/,
+      /landed\s*cost/i, /\bmargins?\b/i, /retail\s*price/i, /how\s+much\s+to\s+land/i, /after\s+duty/i, /selling\s+price/i,
+    ],
+    answer: aLanded,
+  },
+  {
+    key: 'enquiry',
+    weight: 6,
+    patterns: [
+      /询盘/, /询价/, /报价单/, /规格单/, /发询盘/, /正式报价/, /填表/,
+      /inquir/i, /enquir/i, /\bRFQ\b/i, /request\s+a\s*quote/i, /quote\s*sheet/i, /spec\s*sheet/i,
+    ],
+    answer: aEnquiry,
+  },
   {
     key: 'tracking',
     weight: 6,
@@ -851,7 +951,9 @@ export function respond(text: string, forcedLang?: 'zh' | 'en'): Reply {
 export const starterChips: Bi[] = [
   bi('60×90cm 一幅多少钱？', 'What does a 60×90 cm panel cost?'),
   bi('查一下 SV-2411-US-0198', 'Track SV-2411-US-0198'),
+  bi('寄到德国到手价多少', 'What lands in Germany'),
   bi('清关需要哪些文件', 'What customs paperwork is needed'),
   bi('麦秆画怎么保养', 'How do I care for straw art'),
+  bi('我要发一份询盘', 'I want to file an enquiry'),
   bi('可以照我的照片画吗', 'Can you work from my photograph'),
 ]
