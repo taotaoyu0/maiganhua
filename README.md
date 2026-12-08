@@ -291,6 +291,8 @@ scripts/
 ├── verify.ts                  业务逻辑校验
 ├── smoke.tsx                  SSR 渲染冒烟测试
 └── gallery.tsx                可选：把所有题材导出成一张 SVG 大图，便于肉眼检查程序化图案
+.github/workflows/
+└── deploy.yml                 push 到 master 时跑 npm run check，再发 GitHub Pages
 ```
 
 ---
@@ -308,6 +310,25 @@ scripts/
 | `tariffs[]` / `channels[]` 示意税率 | 报关行或税务数据源，仍走 `data/landed.ts` 的形状 |
 | `localStorage` 里的询盘单 | 提交到你的 CRM/工单系统；`buildRfq()` 的输出就是可入库的结构 |
 | `project(base, day)` 本地虚拟时钟 | 换成服务端排产与状态推送（轮询或 SSE）。因为它是纯投影，`day` 换成 `now` 即可，UI 不必重写；模拟节点与真实节点同样带来源标记，不会混淆 |
+
+---
+
+## 部署 / GitHub Pages
+
+`.github/workflows/deploy.yml` 在 push 到 `master` 时先跑一遍 `npm run check`（typecheck、verify、smoke、build），
+通过后才把 `dist/` 发上去——渲染坏的版本上不了线。因为 `vite.config.ts` 里是 `base: './'`，
+产物既能放在根域名，也能放在 `/仓库名/` 项目页子路径下，不需要为项目页另配路径。
+
+仓库端还要手动做一件事：**Settings → Pages → Build and deployment → Source 选 `GitHub Actions`**，
+否则 `deploy` 作业会报 Pages 未启用。
+
+两个必须知道的边界：
+
+1. **Pages 只托管静态文件，没有后端。** `/api/track`、`/api/assistant`、`/api/quote` 三个适配点在 Pages 上不会有响应，
+   站点会继续走本地演示数据并标成「演示数据」。要接真实服务，得把 `VITE_API_BASE` 指向你自己的后端域名，
+   并在那里持密钥、处理 CORS——开发代理 `vite.config.ts` 不会随产物发布。
+2. **私有仓库的 Pages 需要 Pro/Team 套餐，且默认带访问控制。** 想要一条谁都能打开的链接，要么把仓库设为公开，
+   要么只把构建产物发到另一个公开仓库、源码保持私有。
 
 ---
 
